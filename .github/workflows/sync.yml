@@ -1,0 +1,41 @@
+name: Mirror Sync
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'          # 每 6 小时（UTC），想改频率看下方速查表
+  workflow_dispatch:                # Actions 页面可手动点一下
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mirror-sync
+  cancel-in-progress: true          # 上一次没跑完就别堆叠
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout 指定分支
+        uses: actions/checkout@v4
+        with:
+          ref: master                 # ← 改：你的固定分支名
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: 强制镜像上游同分支
+        run: |
+          set -e
+          BRANCH="master"             # ← 改：和上面 ref 保持一致
+          UPSTREAM="https://github.com/AndroidCoderPeng/DailyTask.git"   # ← 改：上游仓库地址
+
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git remote add upstream "$UPSTREAM"
+          git fetch --no-tags --depth=1 upstream "refs/heads/${BRANCH}:refs/remotes/upstream/${BRANCH}"
+
+          git checkout -B "$BRANCH" "upstream/$BRANCH"
+          git push origin "$BRANCH" --force
+          echo "✅ ${BRANCH} 已与上游同步"
